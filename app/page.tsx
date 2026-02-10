@@ -63,6 +63,11 @@ const SAMPLE_MESSAGES: ChatMessage[] = [
   },
 ]
 
+function cleanTranscriptText(text: string): string {
+  if (typeof text !== 'string') return String(text)
+  return text.replace(/^(score\s*\n\s*)+/gi, '').trim()
+}
+
 function extractAgentMessage(data: Record<string, unknown>): string {
   const response = data?.response as Record<string, unknown> | undefined
   const result = response?.result as Record<string, unknown> | undefined
@@ -72,10 +77,7 @@ function extractAgentMessage(data: Record<string, unknown>): string {
     (response?.message as string) ||
     (data?.raw_response as string) ||
     ''
-  const cleaned =
-    typeof raw === 'string'
-      ? raw.replace(/^(score\s*\n\s*)+/gi, '').trim()
-      : String(raw)
+  const cleaned = cleanTranscriptText(raw)
   return cleaned || 'I apologize, I could not process your request. Please try again.'
 }
 
@@ -179,6 +181,14 @@ export default function Home() {
   const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null)
   const sampleRateRef = useRef<number>(24000)
   const playbackContextRef = useRef<AudioContext | null>(null)
+
+  // Deduplication refs for voice transcripts
+  const lastAgentMsgIdRef = useRef<string | null>(null)
+  const lastUserMsgIdRef = useRef<string | null>(null)
+  const agentTranscriptBufferRef = useRef<string>('')
+  const userTranscriptBufferRef = useRef<string>('')
+  const agentDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const userDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const scrollAreaRef = useRef<HTMLDivElement>(null)
@@ -351,6 +361,19 @@ export default function Home() {
       playbackContextRef.current.close()
       playbackContextRef.current = null
     }
+    // Clear debounce timers and transcript buffers
+    if (agentDebounceRef.current) {
+      clearTimeout(agentDebounceRef.current)
+      agentDebounceRef.current = null
+    }
+    if (userDebounceRef.current) {
+      clearTimeout(userDebounceRef.current)
+      userDebounceRef.current = null
+    }
+    lastAgentMsgIdRef.current = null
+    lastUserMsgIdRef.current = null
+    agentTranscriptBufferRef.current = ''
+    userTranscriptBufferRef.current = ''
     setIsMicActive(false)
     setVoiceState('idle')
     setVoiceThinking(false)
@@ -430,36 +453,148 @@ export default function Home() {
           if (msg.type === 'audio' && msg.audio) {
             playAudioResponse(msg.audio, sampleRateRef.current)
           } else if (msg.type === 'transcript') {
-            const text = msg.text || msg.transcript || ''
+            const rawText = msg.text || msg.transcript || ''
             const role = msg.role || 'agent'
-            if (text) {
-              if (role === 'user') {
-                setVoiceTranscript('')
+            const isFinal = msg.is_final === true || msg.isFinal === true
+            const text = cleanTranscriptText(rawText)
+            if (!text) return
+
+            if (role === 'user') {
+              // For user transcripts: update-in-place or create new
+              if (isFinal || !lastUserMsgIdRef.current) {
+                // Final transcript or first chunk: commit as a message
+                if (userDebounceRef.current) {
+                  clearTimeout(userDebounceRef.current)
+                  userDebounceRef.current = null
+                }
+                const msgId = lastUserMsgIdRef.current || `voice-user-${Date.now()}`
+                const finalText = isFinal ? text : (userTranscriptBufferRef.current ? userTranscriptBufferRef.current + ' ' + text : text)
                 const userMsg: ChatMessage = {
-                  id: `voice-user-${Date.now()}`,
+                  id: msgId,
                   role: 'user',
-                  content: text,
+                  content: finalText,
                   timestamp: formatTimestamp(new Date()),
                   source: 'voice',
                 }
-                setMessages((prev) => [...prev, userMsg])
+                setMessages((prev) => {
+                  const existing = prev.findIndex((m) => m.id === msgId)
+                  if (existing >= 0) {
+                    const updated = [...prev]
+                    updated[existing] = userMsg
+                    return updated
+                  }
+                  return [...prev, userMsg]
+                })
+                if (isFinal) {
+                  lastUserMsgIdRef.current = null
+                  userTranscriptBufferRef.current = ''
+                } else {
+                  lastUserMsgIdRef.current = msgId
+                  userTranscriptBufferRef.current = finalText
+                }
+                setVoiceTranscript('')
               } else {
-                setVoiceThinking(false)
+                // Partial: accumulate and update-in-place with debounce
+                userTranscriptBufferRef.current = userTranscriptBufferRef.current ? userTranscriptBufferRef.current + ' ' + text : text
+                const msgId = lastUserMsgIdRef.current
+                const buffered = userTranscriptBufferRef.current
+                setMessages((prev) => {
+                  const existing = prev.findIndex((m) => m.id === msgId)
+                  if (existing >= 0) {
+                    const updated = [...prev]
+                    updated[existing] = { ...updated[existing], content: buffered }
+                    return updated
+                  }
+                  return [...prev, {
+                    id: msgId!,
+                    role: 'user' as const,
+                    content: buffered,
+                    timestamp: formatTimestamp(new Date()),
+                    source: 'voice' as const,
+                  }]
+                })
+                // Auto-finalize after 1.5s of silence
+                if (userDebounceRef.current) clearTimeout(userDebounceRef.current)
+                userDebounceRef.current = setTimeout(() => {
+                  lastUserMsgIdRef.current = null
+                  userTranscriptBufferRef.current = ''
+                  userDebounceRef.current = null
+                }, 1500)
+              }
+            } else {
+              // Agent transcript: update-in-place to avoid duplicates
+              setVoiceThinking(false)
+              if (isFinal || !lastAgentMsgIdRef.current) {
+                // Final or first chunk: commit
+                if (agentDebounceRef.current) {
+                  clearTimeout(agentDebounceRef.current)
+                  agentDebounceRef.current = null
+                }
+                const msgId = lastAgentMsgIdRef.current || `voice-agent-${Date.now()}`
+                const finalText = isFinal ? text : (agentTranscriptBufferRef.current ? agentTranscriptBufferRef.current + ' ' + text : text)
                 const agentMsg: ChatMessage = {
-                  id: `voice-agent-${Date.now()}`,
+                  id: msgId,
                   role: 'agent',
-                  content: text,
+                  content: finalText,
                   timestamp: formatTimestamp(new Date()),
                   source: 'voice',
                 }
-                setMessages((prev) => [...prev, agentMsg])
+                setMessages((prev) => {
+                  const existing = prev.findIndex((m) => m.id === msgId)
+                  if (existing >= 0) {
+                    const updated = [...prev]
+                    updated[existing] = agentMsg
+                    return updated
+                  }
+                  return [...prev, agentMsg]
+                })
+                if (isFinal) {
+                  lastAgentMsgIdRef.current = null
+                  agentTranscriptBufferRef.current = ''
+                } else {
+                  lastAgentMsgIdRef.current = msgId
+                  agentTranscriptBufferRef.current = finalText
+                }
+              } else {
+                // Partial: accumulate and update-in-place
+                agentTranscriptBufferRef.current = agentTranscriptBufferRef.current ? agentTranscriptBufferRef.current + ' ' + text : text
+                const msgId = lastAgentMsgIdRef.current
+                const buffered = agentTranscriptBufferRef.current
+                setMessages((prev) => {
+                  const existing = prev.findIndex((m) => m.id === msgId)
+                  if (existing >= 0) {
+                    const updated = [...prev]
+                    updated[existing] = { ...updated[existing], content: buffered }
+                    return updated
+                  }
+                  return [...prev, {
+                    id: msgId!,
+                    role: 'agent' as const,
+                    content: buffered,
+                    timestamp: formatTimestamp(new Date()),
+                    source: 'voice' as const,
+                  }]
+                })
+                // Auto-finalize after 2s of silence
+                if (agentDebounceRef.current) clearTimeout(agentDebounceRef.current)
+                agentDebounceRef.current = setTimeout(() => {
+                  lastAgentMsgIdRef.current = null
+                  agentTranscriptBufferRef.current = ''
+                  agentDebounceRef.current = null
+                }, 2000)
               }
             }
           } else if (msg.type === 'thinking') {
             setVoiceThinking(true)
+            // Reset agent tracking for new turn
+            lastAgentMsgIdRef.current = null
+            agentTranscriptBufferRef.current = ''
           } else if (msg.type === 'clear') {
             setVoiceThinking(false)
             setVoiceTranscript('')
+            // Reset agent tracking
+            lastAgentMsgIdRef.current = null
+            agentTranscriptBufferRef.current = ''
           } else if (msg.type === 'error') {
             const errText =
               msg.message || msg.error || 'Voice error occurred'
