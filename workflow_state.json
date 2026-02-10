@@ -1,0 +1,42 @@
+{
+  "workflow": {
+    "nodes": [
+      {"id": "input_node", "type": "Input", "label": "Customer Contact", "nodeCategory": "input"},
+      {"id": "customer_service_agent", "type": "Agent", "label": "Customer Service Agent", "nodeCategory": "agent"},
+      {"id": "output_node", "type": "Output", "label": "Response Delivery", "nodeCategory": "end"}
+    ],
+    "edges": [
+      {"source": "input_node", "target": "customer_service_agent"},
+      {"source": "customer_service_agent", "target": "output_node"}
+    ]
+  },
+  "agents": [
+    {
+      "agent_id": "698adeff6156025eba0d8424",
+      "name": "Customer Service Agent",
+      "description": "Omni-channel customer service agent that handles FAQs, general inquiries, and technical support questions using company documentation. Supports both text chat and inbound voice calls with a warm, friendly tone.",
+      "provider": "openai",
+      "model": "gpt-4.1",
+      "temperature": 0.5,
+      "top_p": 0.95,
+      "has_knowledge_base": true,
+      "has_voice": true,
+      "voice_config": {
+        "initiator": "human",
+        "message": "Hello! Welcome to our customer support. How can I help you today?",
+        "language": "English",
+        "voice": "sage"
+      }
+    }
+  ],
+  "knowledge_bases": [
+    {
+      "rag_id": "698adeecbc05ca46d0931e20",
+      "rag_name": "companydocsknowledgebaseyen0",
+      "name": "Company Docs Knowledge Base",
+      "description": "Knowledge base containing company documentation for customer service including FAQs, product information, technical support guides, service policies, and general company information.",
+      "linked_agent_id": "698adeff6156025eba0d8424"
+    }
+  ],
+  "schedules": []
+}

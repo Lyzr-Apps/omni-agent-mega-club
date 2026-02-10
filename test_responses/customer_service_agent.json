@@ -1,0 +1,42 @@
+{
+  "agent_name": "Customer Service Agent",
+  "agent_id": "698adeff6156025eba0d8424",
+  "test_input": "Hi, I need help. What services do you offer and how can I get started?",
+  "response": {
+    "status": "success",
+    "result": {
+      "raw_text": "score\n\nscore\n\nHello! I\u2019m so glad you reached out. I\u2019d love to help you get started with our services.\n\nTo make sure I give you the best information about what we offer and how to begin, could you tell me a little more about what you\u2019re looking for? For example, are you interested in product support, signing up for our services, or learning more about what we provide?\n\nOnce I know a bit more about your needs, I can guide you step-by-step to get started. Please let me know, and I\u2019m here to help every step of the way! Is there anything specific you\u2019re interested in today?",
+      "message": "Hello! I\u2019m so glad you reached out. I\u2019d love to help you get started with our services.\n\nTo make sure I give you the best information about what we offer and how to begin, could you tell me a little more about what you\u2019re looking for? For example, are you interested in product support, signing up for our services, or learning more about what we provide?\n\nOnce I know a bit more about your needs, I can guide you step-by-step to get started. Please let me know, and I\u2019m here to help every step of the way! Is there anything specific you\u2019re interested in today?",
+      "response_format": "text",
+      "knowledge_base_used": true
+    },
+    "metadata": {
+      "agent_name": "Customer Service Agent",
+      "agent_id": "698adeff6156025eba0d8424",
+      "timestamp": "2026-02-10T07:33:14.982069",
+      "response_type": "conversational_text",
+      "voice_config_enabled": true,
+      "has_knowledge_base": true
+    }
+  },
+  "field_types": {
+    "result.raw_text": "string",
+    "result.message": "string",
+    "result.response_format": "string",
+    "result.knowledge_base_used": "boolean",
+    "metadata.agent_name": "string",
+    "metadata.agent_id": "string",
+    "metadata.timestamp": "string",
+    "metadata.response_type": "string",
+    "metadata.voice_config_enabled": "boolean",
+    "metadata.has_knowledge_base": "boolean"
+  },
+  "notes": {
+    "response_format": "This agent returns raw text, not structured JSON. The raw_text field contains the full response including knowledge base scoring prefixes ('score' lines). The message field contains the cleaned conversational text with scoring prefixes removed.",
+    "scoring_prefix": "The 'score' lines at the beginning of raw_text are knowledge base relevance scoring markers. These should be stripped before displaying to the user.",
+    "voice_config": "Agent has voice_config enabled but was tested via text chat API. Voice is a modality option, text responses still work normally.",
+    "ui_recommendation": "Display the 'message' field in a chat bubble UI. Use raw_text only for debugging. The response is conversational and should be rendered as a chat message, not as structured data."
+  },
+  "status": "passed",
+  "timestamp": "2026-02-10T07:33:14.982069Z"
+}

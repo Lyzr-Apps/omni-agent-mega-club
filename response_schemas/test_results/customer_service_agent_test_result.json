@@ -1,0 +1,15 @@
+{
+  "agent_name": "Customer Service Agent",
+  "agent_id": "698adeff6156025eba0d8424",
+  "test_message": "Hi, I need help. What services do you offer and how can I get started?",
+  "expected_purpose": "Customer service assistant that handles FAQs, general inquiries, and technical support using a knowledge base",
+  "timestamp": "2026-02-10T07:33:14.982069",
+  "is_valid_json": false,
+  "validation_errors": [
+    "Response is not valid JSON: Expecting value: line 1 column 1 (char 0)"
+  ],
+  "actual_response": {
+    "raw_text": "score\n\nscore\n\nHello! I\u2019m so glad you reached out. I\u2019d love to help you get started with our services.\n\nTo make sure I give you the best information about what we offer and how to begin, could you tell me a little more about what you\u2019re looking for? For example, are you interested in product support, signing up for our services, or learning more about what we provide?\n\nOnce I know a bit more about your needs, I can guide you step-by-step to get started. Please let me know, and I\u2019m here to help every step of the way! Is there anything specific you\u2019re interested in today?"
+  },
+  "raw_response": "score\n\nscore\n\nHello! I\u2019m so glad you reached out. I\u2019d love to help you get started with our services.\n\nTo make sure I give you the best information about what we offer and how to begin, could you tell me a little more about what you\u2019re looking for? For example, are you interested in product support, signing up for our services, or learning more about what we provide?\n\nOnce I know a bit more about your needs, I can guide you step-by-step to get started. Please let me know, and I\u2019m here to help every step of the way! Is there anything specific you\u2019re interested in today?"
+}
